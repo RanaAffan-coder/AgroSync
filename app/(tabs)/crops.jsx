@@ -5,10 +5,10 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
-// Initial crop data — realistic Pakistani farm crops
 const initialCrops = [
   {
     id: 1, name: 'Wheat', area: '4.5', season: 'Rabi',
@@ -39,7 +39,6 @@ const initialCrops = [
 const seasons = ['Rabi', 'Kharif', 'Annual', 'Zaid'];
 const statusOptions = ['Growing', 'Harvested', 'At Risk', 'Planted'];
 
-// Returns color based on crop status
 function getStatusColor(status) {
   const statusColors = {
     'Growing': '#4caf50',
@@ -50,7 +49,6 @@ function getStatusColor(status) {
   return statusColors[status] || '#9e9e9e';
 }
 
-// Returns color based on health score range
 function getHealthColor(score) {
   if (score >= 80) return '#4caf50';
   if (score >= 60) return '#ff9800';
@@ -70,7 +68,6 @@ export default function CropsScreen() {
   });
   const [errors, setErrors] = useState({});
 
-  // Filter crops by search query and status filter
   const filteredCrops = crops.filter(crop => {
     const matchesSearch = crop.name.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesFilter = filterStatus === 'All' || crop.status === filterStatus;
@@ -114,7 +111,6 @@ export default function CropsScreen() {
     setErrors({});
   };
 
-  // Summary stats shown at top of screen
   const totalArea = crops.reduce((sum, crop) => sum + parseFloat(crop.area || 0), 0);
   const growingCount = crops.filter(c => c.status === 'Growing').length;
   const atRiskCount = crops.filter(c => c.status === 'At Risk').length;
@@ -122,7 +118,6 @@ export default function CropsScreen() {
   return (
     <LinearGradient colors={['#0a2e0a', '#0d3d0d']} style={styles.container}>
 
-      {/* Header */}
       <LinearGradient colors={['#1a5c1a', '#0a2e0a']} style={styles.header}>
         <View style={styles.headerRow}>
           <View>
@@ -133,8 +128,6 @@ export default function CropsScreen() {
             <Ionicons name="add" size={24} color="#fff" />
           </TouchableOpacity>
         </View>
-
-        {/* Summary Row */}
         <View style={styles.summaryRow}>
           <SummaryBadge label="Total Area" value={`${totalArea.toFixed(1)} ac`} color="#4caf50" />
           <SummaryBadge label="Growing" value={growingCount} color="#8bc34a" />
@@ -144,8 +137,6 @@ export default function CropsScreen() {
       </LinearGradient>
 
       <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollView}>
-
-        {/* Search Bar */}
         <View style={styles.searchContainer}>
           <Ionicons name="search-outline" size={20} color="#5a8a5a" style={styles.searchIcon} />
           <TextInput
@@ -162,7 +153,6 @@ export default function CropsScreen() {
           )}
         </View>
 
-        {/* Filter Tabs */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
           {['All', ...statusOptions].map(filter => (
             <TouchableOpacity
@@ -177,7 +167,6 @@ export default function CropsScreen() {
           ))}
         </ScrollView>
 
-        {/* Crop Cards */}
         <View style={styles.cropsList}>
           {filteredCrops.length === 0 ? (
             <View style={styles.emptyState}>
@@ -198,11 +187,9 @@ export default function CropsScreen() {
             ))
           )}
         </View>
-
         <View style={{ height: 20 }} />
       </ScrollView>
 
-      {/* Add Crop Modal */}
       <Modal visible={modalVisible} animationType="slide" transparent>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -210,14 +197,12 @@ export default function CropsScreen() {
         >
           <View style={styles.modalContainer}>
             <LinearGradient colors={['#1a5c1a', '#0a2e0a']} style={styles.modalContent}>
-
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Add New Crop</Text>
                 <TouchableOpacity onPress={() => { setModalVisible(false); resetForm(); }}>
                   <Ionicons name="close" size={24} color="#fff" />
                 </TouchableOpacity>
               </View>
-
               <ScrollView showsVerticalScrollIndicator={false}>
                 <ModalInput
                   label="Crop Name"
@@ -255,8 +240,6 @@ export default function CropsScreen() {
                   onChangeText={t => setNewCrop({ ...newCrop, healthScore: t })}
                   keyboardType="numeric"
                 />
-
-                {/* Season Selector */}
                 <Text style={styles.modalLabel}>Season</Text>
                 <View style={styles.selectorRow}>
                   {seasons.map(season => (
@@ -271,8 +254,6 @@ export default function CropsScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
-
-                {/* Status Selector */}
                 <Text style={styles.modalLabel}>Status</Text>
                 <View style={styles.selectorRow}>
                   {statusOptions.map(status => (
@@ -287,7 +268,6 @@ export default function CropsScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
-
                 <TouchableOpacity style={styles.submitButton} onPress={addCrop}>
                   <LinearGradient colors={['#4caf50', '#2e7d32']} style={styles.submitGradient}>
                     <Ionicons name="add-circle-outline" size={20} color="#fff" />
@@ -295,7 +275,6 @@ export default function CropsScreen() {
                   </LinearGradient>
                 </TouchableOpacity>
               </ScrollView>
-
             </LinearGradient>
           </View>
         </KeyboardAvoidingView>
@@ -305,18 +284,34 @@ export default function CropsScreen() {
   );
 }
 
-// Individual crop card component
+// Tappable crop card — navigates to crop detail screen
 function CropCard({ crop, onDelete, showDeleteConfirm, onConfirmDelete, onCancelDelete }) {
   const statusColor = getStatusColor(crop.status);
   const healthColor = getHealthColor(crop.healthScore);
 
   return (
-    <View style={styles.cropCard}>
+    <TouchableOpacity
+      style={styles.cropCard}
+      activeOpacity={0.8}
+      onPress={() => router.push({
+        pathname: '/crop-detail',
+        params: {
+          name: crop.name,
+          area: crop.area,
+          season: crop.season,
+          status: crop.status,
+          plantedDate: crop.plantedDate,
+          expectedHarvest: crop.expectedHarvest,
+          healthScore: crop.healthScore,
+          icon: crop.icon,
+          color: crop.color,
+        }
+      })}
+    >
       <LinearGradient
         colors={['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.03)']}
         style={styles.cropCardGradient}
       >
-        {/* Crop Header */}
         <View style={styles.cropCardHeader}>
           <View style={styles.cropCardLeft}>
             <Text style={styles.cropIcon}>{crop.icon}</Text>
@@ -329,13 +324,12 @@ function CropCard({ crop, onDelete, showDeleteConfirm, onConfirmDelete, onCancel
             <View style={[styles.statusBadge, { backgroundColor: `${statusColor}22`, borderColor: statusColor }]}>
               <Text style={[styles.statusText, { color: statusColor }]}>{crop.status}</Text>
             </View>
-            <TouchableOpacity style={styles.deleteBtn} onPress={onDelete}>
+            <TouchableOpacity style={styles.deleteBtn} onPress={(e) => { e.stopPropagation(); onDelete(); }}>
               <Ionicons name="trash-outline" size={18} color="#f44336" />
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Health Bar */}
         <View style={styles.healthContainer}>
           <View style={styles.healthLabelRow}>
             <Text style={styles.healthLabel}>Crop Health</Text>
@@ -346,7 +340,6 @@ function CropCard({ crop, onDelete, showDeleteConfirm, onConfirmDelete, onCancel
           </View>
         </View>
 
-        {/* Dates */}
         <View style={styles.datesRow}>
           <View style={styles.dateItem}>
             <Ionicons name="calendar-outline" size={14} color="#5a8a5a" />
@@ -361,7 +354,6 @@ function CropCard({ crop, onDelete, showDeleteConfirm, onConfirmDelete, onCancel
           </View>
         </View>
 
-        {/* Delete Confirmation */}
         {showDeleteConfirm && (
           <View style={styles.deleteConfirm}>
             <Text style={styles.deleteConfirmText}>Delete this crop?</Text>
@@ -377,11 +369,10 @@ function CropCard({ crop, onDelete, showDeleteConfirm, onConfirmDelete, onCancel
         )}
 
       </LinearGradient>
-    </View>
+    </TouchableOpacity>
   );
 }
 
-// Reusable summary badge for header stats
 function SummaryBadge({ label, value, color }) {
   return (
     <View style={styles.summaryBadge}>
@@ -391,7 +382,6 @@ function SummaryBadge({ label, value, color }) {
   );
 }
 
-// Reusable input field for the modal form
 function ModalInput({ label, error, ...props }) {
   return (
     <View style={styles.modalInputWrapper}>
