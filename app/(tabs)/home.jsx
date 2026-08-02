@@ -9,19 +9,8 @@ import { LineChart } from 'react-native-chart-kit';
 
 const { width } = Dimensions.get('window');
 
-const weatherData = {
-  temp: 32,
-  condition: 'Partly Cloudy',
-  humidity: 65,
-  windSpeed: 12,
-  forecast: [
-    { day: 'Mon', icon: '☀️', temp: 34 },
-    { day: 'Tue', icon: '🌤️', temp: 31 },
-    { day: 'Wed', icon: '🌧️', temp: 27 },
-    { day: 'Thu', icon: '⛅', temp: 29 },
-    { day: 'Fri', icon: '☀️', temp: 35 },
-  ]
-};
+const WEATHER_API_KEY = '8c5c8b365a0f556915f41d3ae55ce669';
+const WEATHER_URL = 'https://api.openweathermap.org/data/2.5/weather?q=Lahore,PK&units=metric&appid=';
 
 const farmStats = [
   { label: 'Total Area', value: '12.5', unit: 'Acres', icon: 'map-outline', color: '#4caf50' },
@@ -55,10 +44,66 @@ const yieldData = {
   }],
 };
 
+// Returns weather emoji based on condition string
+function getWeatherIcon(condition) {
+  if (!condition) return '⛅';
+  const c = condition.toLowerCase();
+  if (c.includes('clear')) return '☀️';
+  if (c.includes('cloud')) return '☁️';
+  if (c.includes('rain')) return '🌧️';
+  if (c.includes('storm')) return '⛈️';
+  if (c.includes('snow')) return '❄️';
+  if (c.includes('mist') || c.includes('fog')) return '🌫️';
+  return '⛅';
+}
+
 export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [greeting, setGreeting] = useState('');
   const [currentTime, setCurrentTime] = useState('');
+  const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherData, setWeatherData] = useState({
+    temp: '--',
+    condition: 'Loading...',
+    humidity: '--',
+    windSpeed: '--',
+    icon: '⛅',
+    forecast: [
+      { day: 'Mon', icon: '☀️', temp: 34 },
+      { day: 'Tue', icon: '🌤️', temp: 31 },
+      { day: 'Wed', icon: '🌧️', temp: 27 },
+      { day: 'Thu', icon: '⛅', temp: 29 },
+      { day: 'Fri', icon: '☀️', temp: 35 },
+    ]
+  });
+
+  // Fetches live weather data from OpenWeatherMap API
+  const fetchWeather = async () => {
+    try {
+      setWeatherLoading(true);
+      const response = await fetch(`${WEATHER_URL}${WEATHER_API_KEY}`);
+      const data = await response.json();
+
+      if (data.main) {
+        setWeatherData(prev => ({
+          ...prev,
+          temp: Math.round(data.main.temp),
+          condition: data.weather[0].description
+            .split(' ')
+            .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(' '),
+          humidity: data.main.humidity,
+          windSpeed: Math.round(data.wind.speed * 3.6),
+          icon: getWeatherIcon(data.weather[0].description),
+        }));
+      }
+    } catch (error) {
+      console.log('Weather fetch error:', error);
+      setWeatherData(prev => ({ ...prev, condition: 'Unavailable' }));
+    } finally {
+      setWeatherLoading(false);
+    }
+  };
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -71,10 +116,13 @@ export default function HomeScreen() {
       weekday: 'long', year: 'numeric',
       month: 'long', day: 'numeric'
     }));
+
+    fetchWeather();
   }, []);
 
   const onRefresh = () => {
     setRefreshing(true);
+    fetchWeather();
     setTimeout(() => setRefreshing(false), 1500);
   };
 
@@ -102,7 +150,7 @@ export default function HomeScreen() {
           <Text style={styles.dateText}>{currentTime}</Text>
         </LinearGradient>
 
-        {/* Weather Card */}
+        {/* Weather Card — Live API Data */}
         <View style={styles.weatherCard}>
           <LinearGradient colors={['#1565c0', '#0d47a1']} style={styles.weatherGradient}>
             <View style={styles.weatherMain}>
@@ -110,8 +158,11 @@ export default function HomeScreen() {
                 <Text style={styles.weatherTemp}>{weatherData.temp}°C</Text>
                 <Text style={styles.weatherCondition}>{weatherData.condition}</Text>
                 <Text style={styles.weatherLocation}>📍 Lahore, Punjab</Text>
+                {!weatherLoading && (
+                  <Text style={styles.liveTag}>🟢 Live Data</Text>
+                )}
               </View>
-              <Text style={styles.weatherIcon}>⛅</Text>
+              <Text style={styles.weatherIcon}>{weatherData.icon}</Text>
             </View>
             <View style={styles.weatherDetails}>
               <WeatherDetail icon="water-outline" label="Humidity" value={`${weatherData.humidity}%`} />
@@ -173,7 +224,7 @@ export default function HomeScreen() {
               data={yieldData}
               width={width - 48}
               height={200}
-               withDots={false}
+              withDots={false}
               chartConfig={{
                 backgroundColor: 'transparent',
                 backgroundGradientFrom: '#0d3d0d',
@@ -271,6 +322,7 @@ const styles = StyleSheet.create({
   weatherTemp: { fontSize: 48, color: '#fff', fontFamily: 'Poppins_700Bold' },
   weatherCondition: { fontSize: 16, color: '#90caf9', fontFamily: 'Poppins_400Regular' },
   weatherLocation: { fontSize: 12, color: '#64b5f6', fontFamily: 'Poppins_400Regular', marginTop: 4 },
+  liveTag: { fontSize: 11, color: '#7ed957', fontFamily: 'Poppins_400Regular', marginTop: 4 },
   weatherIcon: { fontSize: 64 },
   weatherDetails: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' },
   weatherDetailItem: { alignItems: 'center', gap: 4 },
